@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "verified_on": "2026-12-25",
+  "source_note": "Only official VALORANT Esports channels verified from valorantesports.com articles and official YouTube pages. A series-specific stream URL supplied by GRID is used first when present.",
+  "regions": {
+    "International": {
+      "twitch": "https://www.twitch.tv/valorant",
+      "youtube": "https://www.youtube.com/@ValorantEsports"
+    },
+    "Americas": {
+      "twitch": "https://www.twitch.tv/valorant_americas",
+      "youtube": "https://www.youtube.com/@valorant_americas"
+    },
+    "EMEA": {
+      "twitch": "https://www.twitch.tv/valorant_emea",
+      "youtube": "https://www.youtube.com/@vctemea"
+    },
+    "Pacific": {
+      "twitch": "https://www.twitch.tv/valorant_pacific",
+      "youtube": "https://www.youtube.com/@VCTPacific"
+    },
+    "China": {
+      "twitch": null,
+      "youtube": "https://www.youtube.com/@VALORANTEsportsCN"
+    }
+  }
+}

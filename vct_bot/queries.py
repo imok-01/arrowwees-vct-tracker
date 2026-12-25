@@ -1,0 +1,128 @@
+"""GraphQL documents for GRID Open Access APIs (api-op.grid.gg).
+
+These queries are taken from the public GRID documentation:
+- Central Data Feed: https://docs.grid.gg/public/documentation/api-reference/central-data-feeds/central-data-feed-api
+- Series State: https://docs.grid.gg/public/documentation/api-reference/live-data-feed/api-reference-series-state-api
+
+They have not been run against a live key yet. See testing_report.md.
+"""
+
+TITLES_QUERY = """
+query VctTitles {
+  titles {
+    id
+    name
+    nameShortened
+  }
+}
+"""
+
+DISCOVER_SERIES_QUERY = """
+query VctDiscoverSeries($startGte: DateTime!, $startLte: DateTime!, $titleId: ID!, $after: String) {
+  allSeries(
+    filter: {
+      startTimeScheduled: { gte: $startGte, lte: $startLte }
+      titleIds: { in: [$titleId] }
+      types: [ESPORTS]
+    }
+    orderBy: StartTimeScheduled
+    orderDirection: ASC
+    first: 50
+    after: $after
+  ) {
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    edges {
+      node {
+        id
+        startTimeScheduled
+        updatedAt
+        format {
+          name
+          nameShortened
+        }
+        title {
+          id
+          name
+          nameShortened
+        }
+        tournament {
+          id
+          name
+          nameShortened
+        }
+        teams {
+          baseInfo {
+            id
+            name
+            nameShortened
+            logoUrl
+          }
+          scoreAdvantage
+        }
+        streams {
+          url
+        }
+      }
+    }
+  }
+}
+"""
+
+SERIES_STATE_QUERY = """
+query VctSeriesState($id: ID!) {
+  seriesState(id: $id) {
+    id
+    version
+    format
+    started
+    finished
+    forfeited
+    valid
+    updatedAt
+    startedAt
+    teams {
+      id
+      name
+      won
+      score
+    }
+    games {
+      id
+      sequenceNumber
+      started
+      finished
+      forfeited
+      paused
+      startedAt
+      map {
+        name
+      }
+      teams {
+        id
+        name
+        side
+        won
+        score
+        players {
+          id
+          name
+          character {
+            name
+          }
+          kills
+          deaths
+          killAssistsGiven
+          headshots
+          damageDealt
+          damageTaken
+          firstKill
+        }
+      }
+    }
+  }
+}
+"""
