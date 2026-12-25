@@ -9,7 +9,7 @@ reminders to self-selected alert roles, persistent scoreboard messages in
 
 - Production bot (FadeHost, free plan): **running commit `38d7460`**,
   online and connected to the Discord Gateway after the GRID key rotation.
-- Latest pushed commit: **`24eaf42`** — awaiting a FadeHost redeploy.
+- Latest pushed code fix: **`24eaf42`**; latest docs commit: **`5eefa7b`** — both awaiting a FadeHost redeploy.
   The free plan allows 3 deploys per day; all 3 were used on 2026-12-25,
   so the next deploy is available about 18 hours after 2026-12-26 01:20 IST
   (about 2026-12-26 19:20 IST / 13:50 UTC). It contains the fixed Series
