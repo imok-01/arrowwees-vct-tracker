@@ -18,7 +18,7 @@ query VctTitles {
 """
 
 DISCOVER_SERIES_QUERY = """
-query VctDiscoverSeries($startGte: DateTime!, $startLte: DateTime!, $titleId: ID!, $after: String) {
+query VctDiscoverSeries($startGte: String!, $startLte: String!, $titleId: ID!, $after: String) {
   allSeries(
     filter: {
       startTimeScheduled: { gte: $startGte, lte: $startLte }
