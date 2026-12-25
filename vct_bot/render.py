@@ -8,7 +8,7 @@ from typing import Any
 
 from .competitions import clean_event_name
 from .config import Settings, load_json
-from .models import GameState, MatchRecord, PlayerStat, SeriesState, iso, utc_now
+from .models import GameState, MatchRecord, PlayerStat, SeriesState, iso, parse_dt, utc_now
 
 IST = timezone(timedelta(hours=5, minutes=30))
 VCT_RED = 0xE0464B
@@ -37,19 +37,29 @@ class RenderedCard:
     hash: str = ""
 
 
-def _unix(dt: datetime) -> int:
-    return int(dt.astimezone(timezone.utc).timestamp())
+def _coerce_dt(dt: datetime | str) -> datetime | None:
+    # DB rows carry ISO strings; MatchRecord fields carry datetimes. Accept both.
+    return parse_dt(dt)
 
 
-def fmt_utc(dt: datetime) -> str:
-    return dt.astimezone(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
+def _unix(dt: datetime | str) -> int:
+    d = _coerce_dt(dt)
+    if d is None:
+        raise ValueError(f"Invalid datetime value: {dt!r}")
+    return int(d.astimezone(timezone.utc).timestamp())
 
 
-def fmt_ist(dt: datetime) -> str:
-    return dt.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST")
+def fmt_utc(dt: datetime | str) -> str:
+    d = _coerce_dt(dt)
+    return d.astimezone(timezone.utc).strftime("%d %b %Y, %H:%M UTC") if d else str(dt)
 
 
-def discord_time(dt: datetime, style: str = "F") -> str:
+def fmt_ist(dt: datetime | str) -> str:
+    d = _coerce_dt(dt)
+    return d.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST") if d else str(dt)
+
+
+def discord_time(dt: datetime | str, style: str = "F") -> str:
     return f"<t:{_unix(dt)}:{style}>"
 
 
