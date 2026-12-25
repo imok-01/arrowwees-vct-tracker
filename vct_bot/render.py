@@ -370,8 +370,8 @@ def render_scorecard(match: MatchRecord, *, game_number: int | None = None, page
             lines.append(f"Map {g.number} — {g.map_name}: {g.team1_score}-{g.team2_score} ({state})")
         for team_name in (match.team1.name, match.team2.name):
             t = _series_totals(match, team_name)
-            adr = round(t["damage"] / t["rounds"], 1) if t["rounds"] else None
-            hs = round(t["headshots"] / t["kills"] * 100, 1) if t["kills"] else None
+            adr = round(t["damage"] / t["rounds"], 1) if t["rounds"] and t["damage"] else None
+            hs = round(t["headshots"] / t["kills"] * 100, 1) if t["kills"] and t["headshots"] else None
             lines.append(
                 f"\n**{team_name.upper()} SERIES TOTALS**\n"
                 f"K {t['kills']} · D {t['deaths']} · A {t['assists']} · ADR {'—' if adr is None else adr} · HS% {'—' if hs is None else f'{hs:.1f}%'}"

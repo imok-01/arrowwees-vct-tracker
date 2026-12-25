@@ -58,13 +58,13 @@ class PlayerStat:
 
     @property
     def adr(self) -> float | None:
-        if self.rounds_played <= 0:
+        if self.rounds_played <= 0 or self.damage_dealt <= 0:
             return None
         return round(self.damage_dealt / self.rounds_played, 1)
 
     @property
     def hs_percent(self) -> float | None:
-        if self.kills <= 0:
+        if self.kills <= 0 or self.headshots <= 0:
             return None
         return round((self.headshots / self.kills) * 100.0, 1)
 

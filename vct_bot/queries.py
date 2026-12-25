@@ -116,9 +116,6 @@ query VctSeriesState($id: ID!) {
           kills
           deaths
           killAssistsGiven
-          headshots
-          damageDealt
-          damageTaken
           firstKill
         }
       }
