@@ -87,6 +87,7 @@ query VctSeriesState($id: ID!) {
     valid
     updatedAt
     startedAt
+    duration
     teams {
       id
       name
@@ -101,6 +102,7 @@ query VctSeriesState($id: ID!) {
       forfeited
       paused
       startedAt
+      duration
       map {
         name
       }

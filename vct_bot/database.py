@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS matches (
   missing_syncs INTEGER NOT NULL DEFAULT 0,
   live_started_at TEXT,
   finished_at TEXT,
+  series_duration_seconds INTEGER,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -94,6 +95,7 @@ CREATE TABLE IF NOT EXISTS games (
   winner_team_id TEXT,
   started INTEGER NOT NULL DEFAULT 0,
   finished INTEGER NOT NULL DEFAULT 0,
+  duration_seconds INTEGER,
   updated_at TEXT NOT NULL,
   PRIMARY KEY (match_id, game_number)
 );
@@ -111,6 +113,7 @@ CREATE TABLE IF NOT EXISTS player_stats (
   assists INTEGER NOT NULL DEFAULT 0,
   headshots INTEGER NOT NULL DEFAULT 0,
   damage_dealt INTEGER NOT NULL DEFAULT 0,
+  damage_taken INTEGER NOT NULL DEFAULT 0,
   first_kill INTEGER,
   rounds_played INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL,
@@ -145,7 +148,7 @@ MATCH_FIELDS = {
     "winner_team_id", "stream_url", "vlr_url", "vlr_verified",
     "channel_id", "message_id", "reminder_sent_at", "data_updated_at",
     "last_success_at", "last_fetch_at", "stale", "render_hash", "missing_syncs",
-    "live_started_at", "finished_at", "updated_at",
+    "live_started_at", "finished_at", "updated_at", "series_duration_seconds",
 }
 
 
@@ -158,7 +161,20 @@ class Database:
         self.conn.row_factory = sqlite3.Row
         with self._lock:
             self.conn.executescript(SCHEMA)
+            self._migrate()
             self.conn.commit()
+
+    def _migrate(self) -> None:
+        """Add columns introduced after the first deployed schema."""
+        additions = (
+            ("matches", "series_duration_seconds", "INTEGER"),
+            ("games", "duration_seconds", "INTEGER"),
+            ("player_stats", "damage_taken", "INTEGER NOT NULL DEFAULT 0"),
+        )
+        for table, column, definition in additions:
+            columns = {row[1] for row in self.conn.execute(f"PRAGMA table_info({table})").fetchall()}
+            if column not in columns:
+                self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
     def close(self) -> None:
         with self._lock:
@@ -269,26 +285,29 @@ class Database:
                 current_map1=(state.current_game.team1_score if state.current_game else 0),
                 current_map2=(state.current_game.team2_score if state.current_game else 0),
                 winner_team_id=state.winner_team_id,
+                series_duration_seconds=state.duration_seconds,
             )
         self._execute("DELETE FROM games WHERE match_id=?", (state.match_id,))
         self._execute("DELETE FROM player_stats WHERE match_id=?", (state.match_id,))
         for game in state.games:
             self._execute(
-                "INSERT OR REPLACE INTO games(match_id,game_number,game_id,map_name,team1_score,team2_score,winner_team_id,started,finished,updated_at) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                "INSERT OR REPLACE INTO games(match_id,game_number,game_id,map_name,team1_score,team2_score,winner_team_id,started,finished,duration_seconds,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     state.match_id, game.number, game.game_id, game.map_name, game.team1_score,
-                    game.team2_score, game.winner_team_id, int(game.started), int(game.finished), now,
+                    game.team2_score, game.winner_team_id, int(game.started), int(game.finished),
+                    game.duration_seconds, now,
                 ),
             )
             for p in game.players:
                 self._execute(
-                    "INSERT OR REPLACE INTO player_stats(match_id,game_number,player_id,name,team_id,team_name,agent,kills,deaths,assists,headshots,damage_dealt,first_kill,rounds_played,updated_at) "
-                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT OR REPLACE INTO player_stats(match_id,game_number,player_id,name,team_id,team_name,agent,kills,deaths,assists,headshots,damage_dealt,damage_taken,first_kill,rounds_played,updated_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
                         state.match_id, game.number, p.player_id, p.name, p.team_id, p.team_name,
                         p.agent, p.kills, p.deaths, p.assists, p.headshots, p.damage_dealt,
-                        None if p.first_kill is None else int(p.first_kill), p.rounds_played, now,
+                        p.damage_taken, None if p.first_kill is None else int(p.first_kill),
+                        p.rounds_played, now,
                     ),
                 )
 
@@ -315,7 +334,7 @@ class Database:
                     player_id=p["player_id"], name=p["name"], team_id=p["team_id"],
                     team_name=p["team_name"], agent=p.get("agent"), kills=p["kills"],
                     deaths=p["deaths"], assists=p["assists"], headshots=p["headshots"],
-                    damage_dealt=p["damage_dealt"],
+                    damage_dealt=p["damage_dealt"], damage_taken=int(p.get("damage_taken") or 0),
                     first_kill=(None if p.get("first_kill") is None else bool(p["first_kill"])),
                     rounds_played=p["rounds_played"],
                 )
@@ -327,6 +346,7 @@ class Database:
                     team1_score=g["team1_score"], team2_score=g["team2_score"],
                     winner_team_id=g.get("winner_team_id"), started=bool(g["started"]),
                     finished=bool(g["finished"]), players=players, game_id=g.get("game_id"),
+                    duration_seconds=g.get("duration_seconds"),
                 )
             )
         scheduled = parse_dt(row["scheduled_at"]) or utc_now()
@@ -345,6 +365,7 @@ class Database:
             message_id=row.get("message_id"),
             reminder_due_at=None, reminder_sent_at=parse_dt(row.get("reminder_sent_at")),
             reminder_status="pending", data_updated_at=parse_dt(row.get("data_updated_at")),
+            series_duration_seconds=row.get("series_duration_seconds"),
             last_success_at=parse_dt(row.get("last_success_at")),
             last_fetch_at=parse_dt(row.get("last_fetch_at")),
             stale=bool(row.get("stale")), render_hash=row.get("render_hash"),

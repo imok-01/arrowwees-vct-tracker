@@ -45,3 +45,10 @@
 - Production restarted on env save: running `38d7460`, Gateway connected, 62 approved matches updated, 0 errors.
 - Alert roles set `mentionable=true` (permissions stay `0`).
 - `/vct status` live: Series State success still `never`; deploy `24eaf42` blocked by free daily deploy quota (next in about 18 hours from 2026-12-26 01:20 IST).
+
+
+## 2026-12-26 — extra GRID scorecard fields
+
+- Live check on series `3024729` confirmed the Open Access key returns `damageTaken`, `firstKill`, map/series `duration`, `weaponKills` (populated), `multikills` (empty for this finished series), and team totals.
+- Added to stored player/game data and scorecards: DT (damage taken), FK (first kill of map), map duration, series duration, and per-map/series team totals (K/D/A, damage, damage taken, HS%, first kills).
+- Added backward-compatible SQLite columns for existing deployments; tests pass (9).

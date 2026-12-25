@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -30,6 +31,26 @@ def iso(dt: datetime | None) -> str | None:
     return dt.astimezone(timezone.utc).isoformat() if dt else None
 
 
+def parse_duration_seconds(value: Any) -> int | None:
+    """Convert GRID ISO-8601 durations like PT51M55.385S to whole seconds."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, (int, float)):
+        return max(0, int(round(value)))
+    text = str(value).strip()
+    match = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?)?", text)
+    if not match:
+        return None
+    days, hours, minutes, seconds = match.groups()
+    total = (
+        int(days or 0) * 86400
+        + int(hours or 0) * 3600
+        + int(minutes or 0) * 60
+        + float(seconds or 0)
+    )
+    return max(0, int(round(total)))
+
+
 @dataclass
 class Team:
     id: str
@@ -53,6 +74,7 @@ class PlayerStat:
     assists: int = 0
     headshots: int = 0
     damage_dealt: int = 0
+    damage_taken: int = 0
     first_kill: bool | None = None
     rounds_played: int = 0
 
@@ -86,6 +108,7 @@ class GameState:
     finished: bool = False
     players: list[PlayerStat] = field(default_factory=list)
     game_id: str | None = None
+    duration_seconds: int | None = None
 
 
 @dataclass
@@ -98,6 +121,7 @@ class SeriesState:
     valid: bool = True
     updated_at: datetime | None = None
     started_at: datetime | None = None
+    duration_seconds: int | None = None
     teams: list[Team] = field(default_factory=list)
     games: list[GameState] = field(default_factory=list)
 
@@ -166,6 +190,7 @@ class MatchRecord:
     reminder_sent_at: datetime | None = None
     reminder_status: str = "pending"
     data_updated_at: datetime | None = None
+    series_duration_seconds: int | None = None
     last_success_at: datetime | None = None
     last_fetch_at: datetime | None = None
     stale: bool = False
@@ -268,6 +293,7 @@ def state_from_grid(payload: dict[str, Any], match_id: str) -> SeriesState:
                         assists=int(pl.get("killAssistsGiven") or 0),
                         headshots=int(pl.get("headshots") or 0),
                         damage_dealt=int(pl.get("damageDealt") or 0),
+                        damage_taken=int(pl.get("damageTaken") or 0),
                         first_kill=pl.get("firstKill") if isinstance(pl.get("firstKill"), bool) else None,
                         rounds_played=rounds,
                     )
@@ -283,6 +309,7 @@ def state_from_grid(payload: dict[str, Any], match_id: str) -> SeriesState:
                 finished=bool(raw_game.get("finished")),
                 players=players,
                 game_id=str(raw_game.get("id") or ""),
+                duration_seconds=parse_duration_seconds(raw_game.get("duration")),
             )
         )
     return SeriesState(
@@ -294,6 +321,7 @@ def state_from_grid(payload: dict[str, Any], match_id: str) -> SeriesState:
         valid=bool(raw.get("valid", True)),
         updated_at=parse_dt(raw.get("updatedAt")),
         started_at=parse_dt(raw.get("startedAt")),
+        duration_seconds=parse_duration_seconds(raw.get("duration")),
         teams=teams,
         games=games,
     )

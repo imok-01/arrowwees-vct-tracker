@@ -59,6 +59,19 @@ def fmt_ist(dt: datetime | str) -> str:
     return d.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST") if d else str(dt)
 
 
+def fmt_duration(seconds: int | None) -> str | None:
+    if seconds is None or seconds <= 0:
+        return None
+    total = int(seconds)
+    hours, rem = divmod(total, 3600)
+    minutes, secs = divmod(rem, 60)
+    if hours:
+        return f"{hours}h {minutes:02d}m"
+    if minutes:
+        return f"{minutes}m {secs:02d}s"
+    return f"{secs}s"
+
+
 def discord_time(dt: datetime | str, style: str = "F") -> str:
     return f"<t:{_unix(dt)}:{style}>"
 
@@ -305,26 +318,39 @@ def render_reminder(match: MatchRecord, settings: Settings, *, role_id: int | No
     return card
 
 
-def _player_table(players: list[PlayerStat], team_name: str) -> str:
+def _player_table(players: list[PlayerStat], team_name: str, rounds: int = 0) -> str:
     rows = [p for p in players if p.team_name == team_name] or [p for p in players if p.team_id and p.team_id == next((x.team_id for x in players if x.team_name == team_name), "")]
     if not rows:
         return f"**{team_name.upper()}**\nPlayer statistics unavailable from GRID for this map."
+    kills = sum(p.kills for p in rows)
+    deaths = sum(p.deaths for p in rows)
+    assists = sum(p.assists for p in rows)
+    headshots = sum(p.headshots for p in rows)
+    damage = sum(p.damage_dealt for p in rows)
+    damage_taken = sum(p.damage_taken for p in rows)
+    first_kills = sum(1 for p in rows if p.first_kill)
+    team_hs = round(headshots / kills * 100.0, 1) if kills > 0 and headshots > 0 else None
     lines = [
-        f"**{team_name.upper()}**",
-        "| Player | Agent | K | D | A | ADR | HS% |",
-        "|---|---|---:|---:|---:|---:|---:|",
+        f"**{team_name.upper()}** · K/D/A {kills}/{deaths}/{assists} · DMG {damage} · DT {'—' if damage_taken <= 0 else damage_taken} · HS% {'—' if team_hs is None else f'{team_hs:.1f}%'} · FK {first_kills}",
+        "| Player | Agent | K | D | A | ADR | HS% | DT | FK |",
+        "|---|---|---:|---:|---:|---:|---:|---:|:---:|",
     ]
     for p in rows:
         agent = p.agent or "—"
         adr = "—" if p.adr is None else f"{p.adr:.1f}"
         hs = "—" if p.hs_percent is None else f"{p.hs_percent:.0f}%"
+        dt = "—" if p.damage_taken <= 0 else str(p.damage_taken)
+        fk = "★" if p.first_kill else "—"
         name = p.name.replace("|", " ")[:24]
-        lines.append(f"| {name} | {agent.replace('|', ' ')} | {p.kills} | {p.deaths} | {p.assists} | {adr} | {hs} |")
+        lines.append(f"| {name} | {agent.replace('|', ' ')} | {p.kills} | {p.deaths} | {p.assists} | {adr} | {hs} | {dt} | {fk} |")
     return "\n".join(lines)
 
 
 def _series_totals(match: MatchRecord, team_name: str) -> dict[str, Any]:
-    totals = {"kills": 0, "deaths": 0, "assists": 0, "headshots": 0, "damage": 0, "rounds": 0}
+    totals = {
+        "kills": 0, "deaths": 0, "assists": 0, "headshots": 0,
+        "damage": 0, "damage_taken": 0, "first_kills": 0, "rounds": 0,
+    }
     # Rounds are a map property; do not add them once per player.
     totals["rounds"] = sum(g.team1_score + g.team2_score for g in match.games)
     for g in match.games:
@@ -335,6 +361,8 @@ def _series_totals(match: MatchRecord, team_name: str) -> dict[str, Any]:
                 totals["assists"] += p.assists
                 totals["headshots"] += p.headshots
                 totals["damage"] += p.damage_dealt
+                totals["damage_taken"] += p.damage_taken
+                totals["first_kills"] += 1 if p.first_kill else 0
     return totals
 
 
@@ -357,26 +385,29 @@ def render_scorecard(match: MatchRecord, *, game_number: int | None = None, page
         return card
     if page == "summary":
         winner = _team_name(match.winner_team_id or "", match) if match.winner_team_id else "Data unavailable"
+        series_duration = fmt_duration(match.series_duration_seconds)
         lines = [
             f"🏆 **VCT {event}**",
             f"🌍 **REGION:** {match.region.upper()} · 🎮 **FORMAT:** {clean_format(match)}",
             f"**{match.team1.name} {match.series1} — {match.series2} {match.team2.name}**",
             f"**WINNER:** {winner}",
-            "",
-            "**MAP RESULTS:**",
         ]
+        if series_duration:
+            lines.append(f"**DURATION:** {series_duration}")
+        lines.extend(["", "**MAP RESULTS:**"])
         for g in games:
             state = "LIVE" if g.started and not g.finished else ("FINAL" if g.finished else "NOT STARTED")
-            lines.append(f"Map {g.number} — {g.map_name}: {g.team1_score}-{g.team2_score} ({state})")
+            game_duration = fmt_duration(g.duration_seconds)
+            suffix = f" · {game_duration}" if game_duration else ""
+            lines.append(f"Map {g.number} — {g.map_name}: {g.team1_score}-{g.team2_score} ({state}{suffix})")
         for team_name in (match.team1.name, match.team2.name):
             t = _series_totals(match, team_name)
-            adr = round(t["damage"] / t["rounds"], 1) if t["rounds"] and t["damage"] else None
             hs = round(t["headshots"] / t["kills"] * 100, 1) if t["kills"] and t["headshots"] else None
             lines.append(
                 f"\n**{team_name.upper()} SERIES TOTALS**\n"
-                f"K {t['kills']} · D {t['deaths']} · A {t['assists']} · ADR {'—' if adr is None else adr} · HS% {'—' if hs is None else f'{hs:.1f}%'}"
+                f"K {t['kills']} · D {t['deaths']} · A {t['assists']} · DMG {t['damage']} · DT {t['damage_taken']} · HS% {'—' if hs is None else f'{hs:.1f}%'} · FK {t['first_kills']}"
             )
-        lines.append("\nACS, KAST and Rating are not provided by GRID Open Access; no values are invented.")
+        lines.append("\nADR = damage dealt / rounds. DT = damage taken. HS% = headshots / kills. FK = first kill of map. ACS, KAST and Rating are not provided by GRID Open Access; no values are invented.")
         embed = {"color": VCT_RED, "title": f"📊 VCT {event} — SERIES SUMMARY", "description": "\n".join(lines)[:DISCORD_DESC_LIMIT]}
         card = RenderedCard(
             embeds=[embed],
@@ -398,17 +429,20 @@ def render_scorecard(match: MatchRecord, *, game_number: int | None = None, page
         selected = current
     game = next((g for g in games if g.number == selected), games[0])
     players = game.players
+    game_state = "LIVE" if game.started and not game.finished else ("FINAL" if game.finished else "NOT STARTED")
+    map_duration = fmt_duration(game.duration_seconds)
+    rounds = game.team1_score + game.team2_score
     lines = [
         f"🏆 **VCT {event}**",
         f"🌍 **REGION:** {match.region.upper()} · 🎮 **FORMAT:** {clean_format(match)}",
-        f"**MAP {game.number} — {game.map_name.upper()}** · {'LIVE' if game.started and not game.finished else ('FINAL' if game.finished else 'NOT STARTED')}",
+        f"**MAP {game.number} — {game.map_name.upper()}** · {game_state}" + (f" · {map_duration}" if map_duration else ""),
         f"**{match.team1.name} {game.team1_score} — {game.team2_score} {match.team2.name}**",
         "",
-        _player_table(players, match.team1.name),
+        _player_table(players, match.team1.name, rounds),
         "",
-        _player_table(players, match.team2.name),
+        _player_table(players, match.team2.name, rounds),
         "",
-        "ADRI = damage dealt / rounds played (computed). HS% = headshots / kills (computed). ACS, KAST and Rating are not provided by GRID Open Access.",
+        "ADR = damage dealt / rounds. DT = damage taken. HS% = headshots / kills. FK = first kill of map. ACS, KAST and Rating are not provided by GRID Open Access; no values are invented.",
     ]
     embed = {"color": VCT_RED, "title": f"📊 VCT {event} — MAP {game.number} SCORECARD", "description": "\n".join(lines)[:DISCORD_DESC_LIMIT]}
     buttons: list[ButtonSpec] = [
