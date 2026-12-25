@@ -5,6 +5,9 @@ These queries are taken from the public GRID documentation:
 - Series State: https://docs.grid.gg/public/documentation/api-reference/live-data-feed/api-reference-series-state-api
 
 Live use is via the api-op GRID Open Access endpoints in grid_client.py; see production_test_report.md.
+The VALORANT-only player fields (headshots, damageDealt) need an inline
+fragment on GamePlayerStateValorant; the base GamePlayerState interface does
+not define them.
 """
 
 TITLES_QUERY = """
@@ -117,6 +120,11 @@ query VctSeriesState($id: ID!) {
           deaths
           killAssistsGiven
           firstKill
+          ... on GamePlayerStateValorant {
+            headshots
+            damageDealt
+            damageTaken
+          }
         }
       }
     }
