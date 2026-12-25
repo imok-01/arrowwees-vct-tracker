@@ -36,3 +36,12 @@
 - `73fac20`: fix GRID discovery GraphQL date variables to `String`; `.env.example`.
 - `bd0e7b0`: initial VCT Live Centre bot (discovery, reminders, polling,
   scoreboards/scorecards, alert panel, admin commands).
+
+
+## 2026-12-26 — key rotation, fresh-key verification, deploy still pending
+
+- `24eaf42` (pushed): restore `... on GamePlayerStateValorant { headshots damageDealt damageTaken }` in `SERIES_STATE_QUERY`; real Series State test on `3024729` passes locally with ADR/HS% and maps.
+- GRID keys: rotated after two keys were shared in chat; both shared keys regenerated/revoked. Fresh 40-char key stored only in local `.env` and FadeHost env; verified FadeHost copy matches without printing it.
+- Production restarted on env save: running `38d7460`, Gateway connected, 62 approved matches updated, 0 errors.
+- Alert roles set `mentionable=true` (permissions stay `0`).
+- `/vct status` live: Series State success still `never`; deploy `24eaf42` blocked by free daily deploy quota (next in about 18 hours from 2026-12-26 01:20 IST).

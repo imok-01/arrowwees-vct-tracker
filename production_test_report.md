@@ -82,3 +82,15 @@ silent backfill to `finished` 2–1 with no card/reminder, future reminder
 send + dedup, results persistence, permission-denied fallback
 (backfill_errors counted, status not fabricated). Re-run after edits:
 still 21/21. Python `compileall` clean.
+
+
+## Update 2026-12-26 — live checks after key rotation
+
+| Check | Observed result |
+|---|---|
+| FadeHost bot state | Running `38d7460`; restart logged Gateway connected and bot online |
+| Discovery after restart (new key) | ok; approved 62, new 0, updated 62, backfilled 0, errors 0 |
+| `/vct status` live | Central success 2026-12-25T19:48:40Z; Series State `never`; stored 34 upcoming, 0 live, 0 finished, 28 postponed, 0 cancelled |
+| `/vct match 3024729` live | `Match not found.` (series not in stored table; acceptable, not a scorecard test) |
+| Local GridClient/API with new key | Central titles 69; Series State 3024729 succeeds with `24eaf42` |
+| Deploy latest | BLOCKED: 3/3 free daily deploys used; next in about 18 hours |

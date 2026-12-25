@@ -105,3 +105,36 @@ restarted or regenerated.
 - Pushed, awaiting redeploy: `810a39f` (OA schema fields), `ba9f184` (postponed retry).
 - Env change: `VCT_DISCOVERY_BACK_DAYS=90` on FadeHost (historical backfill).
 - Discord changes: none destructive; one Pacific subscribe→unsubscribe test cycle (restored).
+
+
+## Update 2026-12-26 (post key rotation and live re-check)
+
+- Production FadeHost still runs `38d7460` (Running). Latest pushed commit is
+  `24eaf42`. FadeHost reports 3 of 3 free daily deploys used; next deploy is
+  available in about 18 hours (about 2026-12-26 19:20 IST / 13:50 UTC).
+- GRID key rotation: both keys that were pasted into chat were regenerated
+  and are revoked. A fresh key (40 chars) was written directly into local
+  `.env` and FadeHost `GRID_API_KEY`; it was not printed in chat. FadeHost
+  was restarted by saving the env value; bot logs show Gateway connected and
+  `VCT Tracker online as ArrowWee's VCT Tracker#9736`.
+- Live production logs after restart: discovery returned `approved: 62,
+  new: 0, updated: 62, cancelled: 0, backfilled: 0, backfill_errors: 0`.
+- Live `/vct status` (2026-12-26 01:24 IST): GRID configured yes; Last
+  Central Data success `2026-12-25T19:48:40Z`; Last Series State success
+  `never`; Last discovery ok `2026-12-25T19:48:41Z`; Last error none;
+  Stored matches: upcoming 34, live 0, finished 0, postponed 28, cancelled 0.
+- Local real-API check with the fresh key: Central titles 69; Series State
+  `3024729` succeeds with `24eaf42`. Unit tests (9) and compileall pass.
+- `/vct match 3024729` in Discord returned `Match not found.` because that
+  series is not in the stored match table. A plain-text message
+  `/vct match 3024729` was sent by mistake and deleted; no other test message
+  was left in the channel.
+- All five alert roles remain `permissions=0`; they were set to
+  `mentionable=true` via the bot role's Manage Roles permission so reminder
+  role pings can notify members while the bot lacks `mention_everyone`.
+  Earlier subscribe/unsubscribe test was reported by the other worker; this
+  session did not click the buttons after the hierarchy fix.
+- STILL BLOCKED: deploy `24eaf42` to production, then run `/vct admin sync`
+  and confirm backfill/Series State success and real player stats. No live
+  VCT match existed during this check, so live in-game transitions and
+  15-minute reminder delivery remain not live-tested.

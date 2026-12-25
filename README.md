@@ -5,18 +5,27 @@ server: official schedule discovery from GRID Open Access, 15-minute match
 reminders to self-selected alert roles, persistent scoreboard messages in
 `#vct-live-centre`, and interactive player scorecards.
 
-## Status at a glance (2026-12-25)
+## Status at a glance (2026-12-26)
 
-- Production bot (FadeHost, free plan): **running commit `38d7460`**.
-- Latest pushed commit: **`ba9f184`** — awaiting a FadeHost redeploy
-  (free-plan daily deploy quota exhausted on 2026-12-25; redeploy when it
-  resets). It contains the Series State query fix described below.
-- GRID Central Data (schedules): working. 62 approved major VCT matches
-  stored (2026 Champions + Jan/Feb 2027 fixtures).
-- GRID Series State: **not yet succeeding in production**. Root cause found
-  2026-12-25 was a query bug (fields that do not exist in the Open Access
-  schema), fixed in `810a39f`, pending redeploy. No live scores are invented
-  in the meantime; failed polls leave last-known data and mark stale state.
+- Production bot (FadeHost, free plan): **running commit `38d7460`**,
+  online and connected to the Discord Gateway after the GRID key rotation.
+- Latest pushed commit: **`24eaf42`** — awaiting a FadeHost redeploy.
+  The free plan allows 3 deploys per day; all 3 were used on 2026-12-25,
+  so the next deploy is available about 18 hours after 2026-12-26 01:20 IST
+  (about 2026-12-26 19:20 IST / 13:50 UTC). It contains the fixed Series
+  State query with the VALORANT player stat fragment.
+- GRID Central Data (schedules): working. `/vct status` in production shows
+  62 approved matches stored: 34 upcoming, 28 postponed, 0 live, 0 finished.
+- GRID Series State: **local real-API test passes** on past series
+  `3024729` with the current key and `24eaf42` (teams, maps, player
+  ADR/HS%/K/D). Production `/vct status` still shows `never succeeded`
+  because `24eaf42` is not deployed yet. After the redeploy, run
+  `/vct admin sync` and check `/vct status` for a Series State success time.
+- GRID API key: both keys that were shared in chat were regenerated and
+  revoked. The current key exists only in local `.env` and FadeHost env.
+- Alert roles: all five are non-permission (`permissions=0`) and now
+  `mentionable=true`, so the bot can ping them without `mention_everyone`.
+  Self-select panel is in `#vct-live-centre`.
 
 See `production_test_report.md` and `final_completion_report.md` for the
 full verified/blocked breakdown.
