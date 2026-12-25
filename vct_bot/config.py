@@ -50,7 +50,8 @@ class Settings:
     alerts_role_id: int | None = None
     regional_alert_roles: dict[str, int] = field(default_factory=dict)
     db_path: Path = ROOT / "data" / "vct_tracker.sqlite3"
-    discovery_days: int = 10
+    discovery_days: int = 45
+    discovery_back_days: int = 21
     discovery_interval_seconds: int = 900
     poll_interval_seconds: int = 60
     reminder_minutes: int = 15
@@ -84,7 +85,8 @@ class Settings:
             alerts_role_id=alerts_role_id,
             regional_alert_roles={k: v for k, v in regional.items() if v},
             db_path=db_path,
-            discovery_days=_int_env("VCT_DISCOVERY_DAYS", 10) or 10,
+            discovery_days=_int_env("VCT_DISCOVERY_DAYS", 45) or 45,
+            discovery_back_days=_int_env("VCT_DISCOVERY_BACK_DAYS", 21) or 21,
             discovery_interval_seconds=_int_env("VCT_DISCOVERY_INTERVAL_SECONDS", 900) or 900,
             poll_interval_seconds=_int_env("VCT_POLL_INTERVAL_SECONDS", 60) or 60,
             reminder_minutes=_int_env("VCT_REMINDER_MINUTES", 15) or 15,

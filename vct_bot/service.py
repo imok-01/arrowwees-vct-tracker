@@ -31,13 +31,15 @@ class SyncReport:
     new: int = 0
     updated: int = 0
     cancelled: int = 0
+    backfilled: int = 0
+    backfill_errors: int = 0
     warnings: list[str] | None = None
     error: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "ok": self.ok, "approved": self.approved, "new": self.new,
-            "updated": self.updated, "cancelled": self.cancelled,
+            "updated": self.updated, "cancelled": self.cancelled, "backfilled": self.backfilled, "backfill_errors": self.backfill_errors,
             "warnings": self.warnings or [], "error": self.error,
         }
 
@@ -111,7 +113,7 @@ class VCTService:
         run_id = self.db.start_ingest_run("discovery")
         try:
             title_id = await self.grid.find_valorant_title_id()
-            start = now - timedelta(hours=2)
+            start = now - timedelta(days=self.settings.discovery_back_days)
             end = now + timedelta(days=self.settings.discovery_days)
             central, warnings = await self.grid.discover_series(
                 start=start, end=end, title_id=title_id, days=self.settings.discovery_days
@@ -128,11 +130,15 @@ class VCTService:
 
             report = SyncReport(ok=True, approved=len(approved), warnings=list(warnings))
             approved_ids = {m.id for m in approved}
+            newly_past_ids: list[str] = []
             for match in approved:
                 existing = self.db.get_match_row(match.id)
                 if existing is None:
                     self.db.insert_match(match, region=match.region, taxonomy=match.taxonomy)
-                    self.db.ensure_reminder(match.id, match.scheduled_at, self.settings.reminder_minutes)
+                    if match.scheduled_at > now:
+                        self.db.ensure_reminder(match.id, match.scheduled_at, self.settings.reminder_minutes)
+                    else:
+                        newly_past_ids.append(match.id)
                     self.db.log_delivery(match.id, "discovered", "ok", match.event_name)
                     report.new += 1
                     continue
@@ -195,7 +201,31 @@ class VCTService:
                     else:
                         self.db.update_match(row["id"], missing_syncs=missing)
 
-            self.db.finish_ingest_run(run_id, True, f"approved={report.approved} new={report.new} updated={report.updated} cancelled={report.cancelled}")
+            # Silent backfill: resolve past-due approved matches (newly found or
+            # previously inserted without a successful Series State fetch) so
+            # results/history are correct without flooding the channel.
+            backfill_ids: list[str] = []
+            _seen: set[str] = set()
+            for _mid in newly_past_ids:
+                if _mid not in _seen:
+                    _seen.add(_mid)
+                    backfill_ids.append(_mid)
+            for _row in self.db.list_match_rows(statuses=("upcoming",), limit=200):
+                if len(backfill_ids) >= 10:
+                    break
+                if _row["id"] in _seen:
+                    continue
+                _sched = parse_dt(_row.get("scheduled_at"))
+                if _sched and _sched < now - timedelta(hours=2) and not _row.get("last_success_at"):
+                    _seen.add(_row["id"])
+                    backfill_ids.append(_row["id"])
+            for _mid in backfill_ids[:10]:
+                _res = await self.poll_match(_mid, now, publish=False)
+                if _res.get("ok"):
+                    report.backfilled += 1
+                else:
+                    report.backfill_errors += 1
+            self.db.finish_ingest_run(run_id, True, f"approved={report.approved} new={report.new} updated={report.updated} cancelled={report.cancelled} backfilled={report.backfilled} backfill_errors={report.backfill_errors}")
             return report
         except Exception as exc:
             message = f"{type(exc).__name__}: {exc}"
@@ -209,7 +239,7 @@ class VCTService:
         return official_stream(match, self.streams, phase="live" if status == "live" else ("finished" if status == "finished" else "upcoming"))
 
     # ---- live state -------------------------------------------------------
-    async def poll_match(self, match_id: str, now: datetime | None = None) -> dict[str, Any]:
+    async def poll_match(self, match_id: str, now: datetime | None = None, *, publish: bool = True) -> dict[str, Any]:
         now = now or utc_now()
         row = self.db.get_match_row(match_id)
         if row is None:
@@ -232,7 +262,8 @@ class VCTService:
             fresh = self.db.load_match(match_id)
             if fresh and is_stale:
                 card = render_match_card(fresh, None, self.settings, self.streams, now=now)
-                await self._publish_or_edit(fresh, card)
+                if publish:
+                    await self._publish_or_edit(fresh, card)
             return {"ok": False, "error": message, "stale": is_stale}
 
         # Resolve status conservatively. Never downgrade a final result from a
@@ -283,7 +314,8 @@ class VCTService:
         fresh = self.db.load_match(match_id)
         if fresh:
             card = render_match_card(fresh, state, self.settings, self.streams, now=now)
-            await self._publish_or_edit(fresh, card)
+            if publish:
+                await self._publish_or_edit(fresh, card)
         self.db.log_delivery(match_id, "poll_state", "ok", f"status={new_status} stale={stale}")
         return {"ok": True, "status": new_status, "stale": stale}
 

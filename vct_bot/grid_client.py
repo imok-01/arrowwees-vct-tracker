@@ -192,7 +192,7 @@ class GridClient:
         allowlist stays editable without changing the query.
         """
         now = utc_now()
-        start = start or now - timedelta(hours=2)
+        start = start or now - timedelta(days=21)
         end = end or now + timedelta(days=days)
         title_id = title_id or await self.find_valorant_title_id()
         matches: list[MatchRecord] = []

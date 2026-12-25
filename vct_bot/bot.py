@@ -377,7 +377,7 @@ class VCTBot(discord.Client):
         async def schedule(interaction: discord.Interaction):
             rows = self.db.list_match_rows(statuses=("upcoming",), limit=20)
             if not rows:
-                await interaction.response.send_message("No upcoming fixtures are stored yet. GRID key and first discovery are required.", ephemeral=True)
+                await interaction.response.send_message("No upcoming approved major VCT fixtures are stored in the current discovery window yet. GRID discovery runs automatically every 15 minutes; use /vct admin sync to run it now after a filter or window change.", ephemeral=True)
                 return
             by_event: dict[str, list[dict[str, Any]]] = {}
             for row in rows:
@@ -398,6 +398,8 @@ class VCTBot(discord.Client):
                 f"**GRID API configured:** {'yes' if st['grid_configured'] else 'no (set GRID_API_KEY)'}",
                 f"**Last Central Data success:** {st['last_central_success'] or 'never'}",
                 f"**Last Series State success:** {st['last_series_success'] or 'never'}",
+                f"**Series State access:** {'working' if st['last_series_success'] else 'never succeeded yet - live scorecards need a successful Series State fetch'}",
+                f"**Last discovery:** {((st.get('last_discovery') or {}).get('finished_at') or 'never')} ({'ok' if ((st.get('last_discovery') or {}).get('ok')) else 'no successful run recorded'})",
                 f"**Last error:** {st['last_error'] or 'none'}",
                 f"**Data delay:** about {st['data_delay_minutes']} minutes (Open Access)",
                 f"**Stored matches:** upcoming {active['upcoming']} · live {active['live']} · finished {active['finished']} · postponed {active['postponed']} · cancelled {active['cancelled']}",

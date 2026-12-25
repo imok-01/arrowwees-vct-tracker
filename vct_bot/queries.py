@@ -4,7 +4,7 @@ These queries are taken from the public GRID documentation:
 - Central Data Feed: https://docs.grid.gg/public/documentation/api-reference/central-data-feeds/central-data-feed-api
 - Series State: https://docs.grid.gg/public/documentation/api-reference/live-data-feed/api-reference-series-state-api
 
-They have not been run against a live key yet. See testing_report.md.
+Live use is via the api-op GRID Open Access endpoints in grid_client.py; see production_test_report.md.
 """
 
 TITLES_QUERY = """
