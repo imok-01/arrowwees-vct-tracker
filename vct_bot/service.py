@@ -210,7 +210,7 @@ class VCTService:
                 if _mid not in _seen:
                     _seen.add(_mid)
                     backfill_ids.append(_mid)
-            for _row in self.db.list_match_rows(statuses=("upcoming",), limit=200):
+            for _row in self.db.list_match_rows(statuses=("upcoming", "postponed"), limit=200):
                 if len(backfill_ids) >= 10:
                     break
                 if _row["id"] in _seen:
